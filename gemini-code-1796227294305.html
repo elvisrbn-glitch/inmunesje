@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InmunoQuest 3D — Sistema Inmune y Órganos (7° Básico)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      background-color: #2b060b;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #1e293b;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* HUD Superior Minimalista */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px;
+      z-index: 4;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .status-panel {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(190, 18, 60, 0.25);
+      border-left: 4px solid #be123c;
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 230px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+
+    .status-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .energy-track {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      width: 0%;
+      height: 100%;
+      background: #0f766e;
+      transition: width 0.25s ease;
+    }
+
+    .mission-panel {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(15, 118, 110, 0.25);
+      border-right: 4px solid #0f766e;
+      border-radius: 10px;
+      padding: 10px 14px;
+      max-width: 340px;
+      text-align: right;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+
+    .mission-counter {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f766e;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .mission-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    /* Mira central sutil */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 2px;
+    }
+
+    #crosshair::before {
+      top: 5px;
+      left: 0;
+      width: 12px;
+      height: 2px;
+    }
+
+    #crosshair::after {
+      top: 0;
+      left: 5px;
+      width: 2px;
+      height: 12px;
+    }
+
+    /* Píldora inferior discreta que NO interfiere con la vista central */
+    #action-prompt {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      background: rgba(15, 118, 110, 0.94);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 99px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    #action-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Panel de Preguntas por Estación (Fondo claro, dibujos SVG y alternativas) */
+    #quiz-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 25;
+    }
+
+    #quiz-overlay.open {
+      display: flex;
+    }
+
+    .quiz-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-top: 5px solid #0f766e;
+      border-radius: 14px;
+      max-width: 780px;
+      width: 100%;
+      padding: 22px 26px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      gap: 12px;
+    }
+
+    .quiz-station-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #0f766e;
+    }
+
+    .quiz-progress-pill {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 99px;
+    }
+
+    .quiz-body-grid {
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    @media (max-width: 700px) {
+      .quiz-body-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .diagram-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .diagram-box svg {
+      width: 100%;
+      max-width: 225px;
+      height: auto;
+    }
+
+    .diagram-caption {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    .question-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #quiz-question-text {
+      font-size: 15.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: #0f172a;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 10px 13px;
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: #1e293b;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #f0fdfa;
+      border-color: #0f766e;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      font-weight: 700;
+    }
+
+    .option-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    #quiz-feedback {
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #334155;
+      display: none;
+    }
+
+    #quiz-feedback.visible {
+      display: block;
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+    }
+
+    #quiz-score-live {
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    #quiz-next-btn {
+      background: #0f766e;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+
+    #quiz-next-btn.visible {
+      display: inline-block;
+    }
+
+    #quiz-next-btn:hover {
+      background: #115e59;
+    }
+
+    /* Pantalla de inicio / pausa / resultado final */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(248, 250, 252, 0.94);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+
+    #overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-top: 5px solid #be123c;
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      padding: 26px 30px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+    }
+
+    .modal-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #be123c;
+      margin-bottom: 6px;
+    }
+
+    .modal-card h1 {
+      font-size: 23px;
+      color: #0f172a;
+      margin-bottom: 10px;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #475569;
+      margin-bottom: 16px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 13px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .controls-grid strong {
+      color: #0f172a;
+    }
+
+    #start-btn {
+      width: 100%;
+      background: #be123c;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    #start-btn:hover {
+      background: #9f1239;
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="crosshair"></div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="status-panel">
+        <div class="status-label">
+          <span>Progreso Evaluación</span>
+          <span id="score-text">0 / 15</span>
+        </div>
+        <div class="energy-track">
+          <div class="energy-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="mission-panel">
+        <div class="mission-counter" id="mission-counter">Estaciones: 0 / 5 Completadas</div>
+        <div class="mission-title" id="mission-title">Avanza a la Estación 1: Órganos Primarios</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="action-prompt">Presiona [E] o Clic para responder la Estación</div>
+
+  <!-- Modal de Preguntas por Estación con Dibujos y Gráficos SVG -->
+  <div id="quiz-overlay">
+    <div class="quiz-card">
+      <div class="quiz-header">
+        <span class="quiz-station-badge" id="quiz-station-badge">Estación 1 • Órganos Linfoides Primarios</span>
+        <span class="quiz-progress-pill" id="quiz-progress-pill">Pregunta 1 de 15</span>
+      </div>
+
+      <div class="quiz-body-grid">
+        <div class="diagram-box">
+          <div id="quiz-diagram-slot"></div>
+          <div class="diagram-caption" id="quiz-diagram-caption">Esquema anatómico</div>
+        </div>
+
+        <div class="question-col">
+          <div id="quiz-question-text">¿Cuál es la función principal de la médula ósea roja?</div>
+          <div class="options-list" id="quiz-options"></div>
+          <div id="quiz-feedback"></div>
+        </div>
+      </div>
+
+      <div class="quiz-footer">
+        <span id="quiz-score-live">Aciertos: 0 / 15</span>
+        <button id="quiz-next-btn">Siguiente Pregunta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de Inicio / Pausa / Resultado Final -->
+  <div id="overlay">
+    <div class="modal-card">
+      <div class="modal-badge" id="modal-badge">7° Básico • Ciencias Naturales (Sistema Inmune)</div>
+      <h1 id="modal-title">InmunoQuest 3D: Órganos y Defensas</h1>
+      <p id="modal-desc">
+        Recorre el torrente sanguíneo en tercera persona y supera <strong>5 estaciones inmunológicas</strong> con modelos 3D y gráficos anatómicos. Responde un total de <strong>15 preguntas</strong> sobre los órganos del sistema inmune, sus células y funciones.
+      </p>
+      <div class="controls-grid" id="controls-box">
+        <div><strong>WASD:</strong> Desplazarse</div>
+        <div><strong>Ratón:</strong> Girar cámara</div>
+        <div><strong>Shift:</strong> Avanzar rápido</div>
+        <div><strong>Espacio:</strong> Saltar</div>
+        <div><strong>E / Clic:</strong> Abrir preguntas en estación</div>
+        <div><strong>1–4 / A–D:</strong> Seleccionar alternativa</div>
+      </div>
+      <button id="start-btn">Comenzar Recorrido Inmunológico</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. DIBUJOS Y GRÁFICOS CIENTÍFICOS SVG POR ESTACIÓN (7° BÁSICO)
+    // =========================================================================
+    const SVG_DIAGRAMS = {
+      primaryOrgans: {
+        caption: 'Órganos Primarios: Médula Ósea y Timo',
+        svg: `
+          <svg viewBox="0 0 220 175" xmlns="http://www.w3.org/2000/svg">
+            <rect width="220" height="175" rx="8" fill="#ffffff"/>
+            <!-- Hueso largo con Médula Ósea -->
+            <path d="M35 28 C22 28,20 46,32 52 L32 123 C20 129,22 147,35 147 C43 147,47 141,51 147 C64 147,66 129,54 123 L54 52 C66 46,64 28,51 28 C47 34,43 34,35 28 Z" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+            <rect x="39" y="50" width="8" height="75" rx="4" fill="#dc2626"/>
+            <text x="43" y="162" font-size="10" font-weight="700" text-anchor="middle" fill="#991b1b">Médula Ósea</text>
+            <!-- Flecha de migración -->
+            <path d="M68 86 L112 86" stroke="#0f766e" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <polygon points="112,81 122,86 112,91" fill="#0f766e"/>
+            <text x="95" y="77" font-size="9" font-weight="700" text-anchor="middle" fill="#0f766e">Leucocitos</text>
+            <!-- Timo bilobulado -->
+            <path d="M162 42 C142 42,132 68,136 96 C139 114,154 122,162 110 C170 122,185 114,188 96 C192 68,182 42,162 42 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="2"/>
+            <circle cx="151" cy="80" r="6" fill="#0369a1"/>
+            <circle cx="173" cy="85" r="6" fill="#0369a1"/>
+            <text x="162" y="136" font-size="10" font-weight="700" text-anchor="middle" fill="#0369a1">Timo</text>
+            <text x="162" y="148" font-size="8.5" text-anchor="middle" fill="#475569">(Madura Linfocitos T)</text>
+          </svg>`
+      },
+      secondaryOrgans: {
+        caption: 'Órganos Secundarios: Ganglio, Bazo y Amígdalas',
+        svg: `
+          <svg viewBox="0 0 220 175" xmlns="http://www.w3.org/2000/svg">
+            <rect width="220" height="175" rx="8" fill="#ffffff"/>
+            <!-- Amígdalas -->
+            <circle cx="48" cy="42" r="14" fill="#fecdd3" stroke="#be123c" stroke-width="2"/>
+            <text x="48" y="68" font-size="9.5" font-weight="700" text-anchor="middle" fill="#be123c">Amígdalas</text>
+            <text x="48" y="79" font-size="8" text-anchor="middle" fill="#475569">Entrada oral/nasal</text>
+            <!-- Ganglio Linfático -->
+            <ellipse cx="162" cy="45" rx="26" ry="16" fill="#bbf7d0" stroke="#15803d" stroke-width="2"/>
+            <circle cx="155" cy="45" r="4" fill="#166534"/>
+            <circle cx="169" cy="45" r="4" fill="#166534"/>
+            <text x="162" y="73" font-size="9.5" font-weight="700" text-anchor="middle" fill="#15803d">Ganglio Linfático</text>
+            <text x="162" y="84" font-size="8" text-anchor="middle" fill="#475569">Filtra la linfa</text>
+            <!-- Bazo -->
+            <path d="M76 118 C76 98,144 98,144 122 C144 142,112 148,90 140 C78 135,76 128,76 118 Z" fill="#fca5a5" stroke="#991b1b" stroke-width="2"/>
+            <text x="110" y="160" font-size="10" font-weight="700" text-anchor="middle" fill="#991b1b">Bazo (Filtra la sangre)</text>
+          </svg>`
+      },
+      phagocytosis: {
+        caption: 'Barrera Secundaria: Fagocitosis en Acción',
+        svg: `
+          <svg viewBox="0 0 220 175" xmlns="http://www.w3.org/2000/svg">
+            <rect width="220" height="175" rx="8" fill="#ffffff"/>
+            <!-- Macrófago con pseudópodos -->
+            <path d="M40 85 C35 45,85 32,115 48 C135 58,152 44,160 56 C166 66,142 78,142 88 C142 98,166 110,158 120 C148 130,132 115,112 125 C82 140,35 125,40 85 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- Núcleo -->
+            <ellipse cx="72" cy="86" rx="16" ry="20" fill="#1d4ed8"/>
+            <text x="72" y="117" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1e3a8a">Núcleo</text>
+            <!-- Lisosomas -->
+            <circle cx="104" cy="66" r="6" fill="#f97316"/>
+            <circle cx="106" cy="106" r="6" fill="#f97316"/>
+            <text x="104" y="55" font-size="8" font-weight="700" text-anchor="middle" fill="#c2410c">Lisosomas</text>
+            <!-- Bacteria siendo engullida -->
+            <rect x="148" y="79" width="24" height="16" rx="8" fill="#65a30d" stroke="#365314" stroke-width="1.5"/>
+            <text x="176" y="108" font-size="9" font-weight="700" text-anchor="middle" fill="#365314">Patógeno</text>
+            <text x="110" y="162" font-size="9.5" font-weight="700" text-anchor="middle" fill="#0369a1">Pseudópodos rodean al invasor</text>
+          </svg>`
+      },
+      antibodies: {
+        caption: 'Barrera Terciaria: Linfocito B y Anticuerpos',
+        svg: `
+          <svg viewBox="0 0 220 175" xmlns="http://www.w3.org/2000/svg">
+            <rect width="220" height="175" rx="8" fill="#ffffff"/>
+            <!-- Linfocito B -->
+            <circle cx="48" cy="88" r="28" fill="#dbeafe" stroke="#2563eb" stroke-width="2.2"/>
+            <circle cx="48" cy="88" r="14" fill="#1e40af"/>
+            <text x="48" y="130" font-size="9.5" font-weight="700" text-anchor="middle" fill="#1d4ed8">Linfocito B</text>
+            <!-- Anticuerpo en Y -->
+            <path d="M98 88 L116 88 M116 88 L128 74 M116 88 L128 102" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/>
+            <text x="114" y="64" font-size="9" font-weight="700" text-anchor="middle" fill="#0f766e">Anticuerpo</text>
+            <!-- Virus con antígenos -->
+            <circle cx="168" cy="88" r="20" fill="#fecaca" stroke="#dc2626" stroke-width="2"/>
+            <circle cx="146" cy="80" r="4" fill="#dc2626"/>
+            <circle cx="146" cy="96" r="4" fill="#dc2626"/>
+            <circle cx="190" cy="88" r="4" fill="#dc2626"/>
+            <circle cx="168" cy="66" r="4" fill="#dc2626"/>
+            <circle cx="168" cy="110" r="4" fill="#dc2626"/>
+            <text x="168" y="130" font-size="9.5" font-weight="700" text-anchor="middle" fill="#b91c1c">Virus + Antígenos</text>
+            <text x="110" y="162" font-size="9" font-weight="700" text-anchor="middle" fill="#334155">Unión específica antígeno-anticuerpo</text>
+          </svg>`
+      },
+      memoryCurve: {
+        caption: 'Gráfico: Respuesta Primaria vs. Secundaria',
+        svg: `
+          <svg viewBox="0 0 220 175" xmlns="http://www.w3.org/2000/svg">
+            <rect width="220" height="175" rx="8" fill="#ffffff"/>
+            <!-- Ejes -->
+            <line x1="34" y1="140" x2="205" y2="140" stroke="#334155" stroke-width="2"/>
+            <line x1="34" y1="22" x2="34" y2="140" stroke="#334155" stroke-width="2"/>
+            <text x="12" y="82" font-size="8.5" font-weight="700" fill="#334155" transform="rotate(-90 12 82)" text-anchor="middle">Anticuerpos</text>
+            <text x="120" y="156" font-size="8.5" font-weight="700" fill="#334155" text-anchor="middle">Tiempo (días)</text>
+            <!-- Curva Respuesta Primaria (Vacuna / 1er contacto) -->
+            <path d="M36 138 Q56 138,68 104 Q80 86,94 122 L114 126" fill="none" stroke="#0284c7" stroke-width="2.5"/>
+            <text x="72" y="80" font-size="8" font-weight="700" text-anchor="middle" fill="#0284c7">1ª Respuesta</text>
+            <!-- Curva Respuesta Secundaria (Memoria inmune) -->
+            <path d="M114 126 Q130 124,144 34 Q158 26,178 65 L200 76" fill="none" stroke="#be123c" stroke-width="2.8"/>
+            <text x="166" y="24" font-size="8.5" font-weight="700" text-anchor="middle" fill="#be123c">2ª Respuesta (Memoria)</text>
+            <line x1="116" y1="136" x2="116" y2="144" stroke="#be123c" stroke-width="2"/>
+            <text x="116" y="167" font-size="7.5" font-weight="700" text-anchor="middle" fill="#be123c">2° Contacto</text>
+          </svg>`
+      }
+    };
+
+    // =========================================================================
+    // 2. DATOS DE LAS 5 ESTACIONES Y SUS 15 PREGUNTAS (7° BÁSICO)
+    // =========================================================================
+    const STATION_QUIZ_DATA = [
+      {
+        id: 1,
+        zPos: -28,
+        color: 0xf59e0b,
+        name: 'Estación 1: Órganos Linfoides Primarios',
+        diagramKey: 'primaryOrgans',
+        questions: [
+          {
+            q: '1. ¿Cuál es la función principal de la médula ósea roja dentro del sistema inmunológico?',
+            options: [
+              'A) Bombear la sangre hacia los pulmones para oxigenarla.',
+              'B) Producir todas las células sanguíneas, incluidos los glóbulos blancos (leucocitos).',
+              'C) Almacenar bilis para destruir bacterias en el intestino.',
+              'D) Filtrar la orina y eliminar desechos tóxicos.'
+            ],
+            correct: 1,
+            feedback: 'Correcto: en la médula ósea roja (interior de huesos como el fémur o esternón) nacen todos los glóbulos blancos.'
+          },
+          {
+            q: '2. ¿Qué ocurre específicamente en el timo, órgano ubicado en el tórax sobre el corazón?',
+            options: [
+              'A) Se producen los glóbulos rojos que transportan oxígeno.',
+              'B) Se digieren los alimentos mediante enzimas ácidas.',
+              'C) Maduran y se especializan los linfocitos T para reconocer células infectadas.',
+              'D) Se almacenan plaquetas para cerrar heridas externas.'
+            ],
+            correct: 2,
+            feedback: 'Exacto: los linfocitos T viajan desde la médula ósea hasta el timo para madurar y aprender a distinguir lo propio de lo extraño.'
+          },
+          {
+            q: '3. ¿Por qué la médula ósea y el timo se clasifican como órganos linfoides primarios?',
+            options: [
+              'A) Porque son los únicos órganos que tienen contacto directo con la piel.',
+              'B) Porque en ellos se originan y maduran las células defensivas antes de patrullar el cuerpo.',
+              'C) Porque funcionan únicamente cuando una persona recibe una vacuna.',
+              'D) Porque filtran el aire que entra por las fosas nasales.'
+            ],
+            correct: 1,
+            feedback: 'Muy bien: los órganos primarios son el centro de formación y maduración inicial de los leucocitos.'
+          }
+        ]
+      },
+      {
+        id: 2,
+        zPos: -72,
+        color: 0x10b981,
+        name: 'Estación 2: Órganos Linfoides Secundarios',
+        diagramKey: 'secondaryOrgans',
+        questions: [
+          {
+            q: '4. Cuando tienes una infección en la garganta, notas pequeños bultos inflamados en el cuello. ¿Qué órganos inmunológicos están actuando allí?',
+            options: [
+              'A) Los ganglios linfáticos, que filtran la linfa y activan linfocitos contra los patógenos.',
+              'B) Los alvéolos pulmonares, que intercambian gases respiratorios.',
+              'C) Las glándulas sudoríparas, que regulan la temperatura corporal.',
+              'D) Los riñones, que filtran el plasma sanguíneo.'
+            ],
+            correct: 0,
+            feedback: 'Correcto: los ganglios linfáticos atrapan microorganismos de la linfa y multiplican los linfocitos para combatirlos.'
+          },
+          {
+            q: '5. ¿Cuál es la función inmunológica del bazo, situado en la parte superior izquierda del abdomen?',
+            options: [
+              'A) Producir insulina para regular el azúcar en la sangre.',
+              'B) Filtrar la sangre, eliminar glóbulos rojos envejecidos y detectar patógenos sanguíneos.',
+              'C) Transportar impulsos nerviosos desde el cerebro hacia los músculos.',
+              'D) Absorber nutrientes durante la digestión intestinal.'
+            ],
+            correct: 1,
+            feedback: 'Exacto: el bazo actúa como un filtro inmunológico de la sangre y activa linfocitos frente a agentes en circulación.'
+          },
+          {
+            q: '6. ¿Qué papel cumplen las amígdalas en la entrada de las vías respiratoria y digestiva?',
+            options: [
+              'A) Triturar los alimentos sólidos antes de tragarlos.',
+              'B) Atrapar y reconocer microorganismos que ingresan por la boca o la nariz.',
+              'C) Producir glóbulos rojos durante la infancia.',
+              'D) Bombear linfa hacia las extremidades inferiores.'
+            ],
+            correct: 1,
+            feedback: 'Muy bien: las amígdalas vigilan la entrada de aire y alimentos, alertando al sistema inmune ante patógenos inhalados o ingeridos.'
+          }
+        ]
+      },
+      {
+        id: 3,
+        zPos: -116,
+        color: 0x0ea5e9,
+        name: 'Estación 3: Barreras Primaria y Secundaria (Fagocitosis)',
+        diagramKey: 'phagocytosis',
+        questions: [
+          {
+            q: '7. ¿Cómo actúa la piel intacta como parte de la barrera primaria del sistema inmune?',
+            options: [
+              'A) Produciendo anticuerpos específicos contra cada virus.',
+              'B) Formando una barrera física impermeable con secreciones ácidas que impiden el paso de patógenos.',
+              'C) Fagocitando bacterias en el interior de las arterias.',
+              'D) Transportando linfocitos T hacia el cerebro.'
+            ],
+            correct: 1,
+            feedback: 'Correcto: la piel y las mucosas constituyen la primera línea de defensa externa e inespecífica del cuerpo.'
+          },
+          {
+            q: '8. Si un microorganismo logra atravesar una herida en la piel, entra en acción la barrera secundaria. ¿Qué hacen los fagocitos (macrófagos y neutrófilos)?',
+            options: [
+              'A) Rodean, engullen y digieren al patógeno mediante enzimas en su interior.',
+              'B) Se transforman en glóbulos rojos para cicatrizar el tejido.',
+              'C) Fabrican hormonas que disminuyen la frecuencia cardíaca.',
+              'D) Almacenan oxígeno para las células musculares.'
+            ],
+            correct: 0,
+            feedback: 'Exacto: mediante la fagocitosis, el macrófago extiende pseudópodos, encierra al patógeno y lo destruye con enzimas de los lisosomas.'
+          },
+          {
+            q: '9. Durante una infección local se produce inflamación (enrojecimiento, calor y aumento de volumen). ¿Cuál es su utilidad defensiva?',
+            options: [
+              'A) Detener por completo la circulación de la sangre en todo el cuerpo.',
+              'B) Aumentar el flujo sanguíneo en la zona para que lleguen más glóbulos blancos al sitio infectado.',
+              'C) Eliminar las barreras mucosas de las vías respiratorias.',
+              'D) Impedir que los lisosomas actúen dentro de los macrófagos.'
+            ],
+            correct: 1,
+            feedback: 'Muy bien: la vasodilatación de la respuesta inflamatoria facilita la llegada rápida de fagocitos al tejido dañado.'
+          }
+        ]
+      },
+      {
+        id: 4,
+        zPos: -160,
+        color: 0xe11d48,
+        name: 'Estación 4: Barrera Terciaria, Linfocitos B y Anticuerpos',
+        diagramKey: 'antibodies',
+        questions: [
+          {
+            q: '10. ¿Qué característica diferencia a la barrera terciaria (inmunidad adaptativa) de las barreras primaria y secundaria?',
+            options: [
+              'A) Actúa de forma idéntica frente a cualquier agente extraño sin distinguirlo.',
+              'B) Es específica para cada patógeno y genera memoria inmunológica.',
+              'C) Está formada únicamente por el sudor, las lágrimas y el vello nasal.',
+              'D) Solo funciona en los órganos digestivos.'
+            ],
+            correct: 1,
+            feedback: 'Correcto: la barrera terciaria reconoce antígenos particulares y recuerda al invasor para futuras exposiciones.'
+          },
+          {
+            q: '11. ¿Cuál es la función principal de los linfocitos B al reconocer un antígeno específico?',
+            options: [
+              'A) Diferenciarse en células plasmáticas que producen anticuerpos para neutralizar al patógeno.',
+              'B) Destruir directamente los glóbulos rojos sanos.',
+              'C) Bombear sangre desde las venas hacia el corazón.',
+              'D) Formar el esmalte protector de los tejidos óseos.'
+            ],
+            correct: 0,
+            feedback: 'Exacto: los linfocitos B son los encargados de fabricar y liberar anticuerpos específicos en la sangre y linfa.'
+          },
+          {
+            q: '12. ¿Cómo actúan los anticuerpos (inmunoglobulinas) frente a virus o bacterias en la sangre?',
+            options: [
+              'A) Se unen de forma específica a los antígenos del patógeno, bloqueándolo y marcándolo para ser destruido.',
+              'B) Disuelven la pared de los vasos sanguíneos para liberar plasma.',
+              'C) Reemplazan el núcleo de las células humanas infectadas.',
+              'D) Transportan dióxido de carbono hacia los pulmones.'
+            ],
+            correct: 0,
+            feedback: 'Muy bien: los anticuerpos encajan como una llave en su cerradura sobre los antígenos del patógeno.'
+          }
+        ]
+      },
+      {
+        id: 5,
+        zPos: -204,
+        color: 0x0284c7,
+        name: 'Estación 5: Linfocitos T, Memoria Inmunológica y Vacunas',
+        diagramKey: 'memoryCurve',
+        questions: [
+          {
+            q: '13. ¿Qué función cumplen los linfocitos T citotóxicos durante una infección viral?',
+            options: [
+              'A) Producir mucosidad en las vías respiratorias.',
+              'B) Identificar y destruir células del propio cuerpo que ya fueron infectadas por un virus.',
+              'C) Almacenar calcio en la médula ósea.',
+              'D) Transportar nutrientes desde el intestino al hígado.'
+            ],
+            correct: 1,
+            feedback: 'Correcto: mientras los anticuerpos atacan patógenos libres, los linfocitos T eliminan células infectadas para frenar el virus.'
+          },
+          {
+            q: '14. Observando el gráfico, ¿por qué la respuesta secundaria (segundo contacto con el mismo patógeno) es mucho más rápida e intensa que la primaria?',
+            options: [
+              'A) Porque los linfocitos de memoria reconocen al patógeno de inmediato y producen gran cantidad de anticuerpos.',
+              'B) Porque en el segundo contacto la piel se vuelve más gruesa.',
+              'C) Porque los patógenos pierden su capacidad de reproducirse en la naturaleza.',
+              'D) Porque el bazo deja de filtrar la sangre.'
+            ],
+            correct: 0,
+            feedback: 'Exacto: gracias a las células de memoria creadas tras el primer encuentro, la segunda respuesta produce anticuerpos de forma veloz y masiva.'
+          },
+          {
+            q: '15. ¿Cómo protegen las vacunas al organismo frente a enfermedades infecciosas?',
+            options: [
+              'A) Aportan antibióticos químicos que matan virus directamente en el estómago.',
+              'B) Introducen antígenos debilitados o inactivos que entrenan al sistema inmune y crean células de memoria sin causar la enfermedad.',
+              'C) Reemplazan los órganos linfoides primarios por tejidos artificiales.',
+              'D) Eliminan todos los glóbulos blancos para evitar la fiebre.'
+            ],
+            correct: 1,
+            feedback: '¡Excelente! Las vacunas activan la barrera terciaria de manera segura para dejar memoria inmunológica protectora.'
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. RENDERIZADOR Y PIPELINE POSTPROCESADO ESTILO PS3 (7ª GENERACIÓN)
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x3a070e);
+    scene.fog = new THREE.FogExp2(0x450912, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 240);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.42,
+      0.55,
+      0.78
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // Iluminación de tres puntos
+    const hemiLight = new THREE.HemisphereLight(0xffccd5, 0x3b040a, 1.05);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffe5d9, 2.1);
+    dirLight.position.set(18, 38, 25);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 280;
+    const d = 45;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = 130;
+    dirLight.shadow.camera.bottom = -160;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // =========================================================================
+    // 4. TEXTURAS PROCEDURALES (MAP, BUMP, ROUGHNESS)
+    // =========================================================================
+    function createProceduralTextureSet(kind, repeatX = 1, repeatY = 1) {
+      const size = 512;
+      const colorCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      colorCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+      colorCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+      const cCtx = colorCanvas.getContext('2d');
+      const bCtx = bumpCanvas.getContext('2d');
+      const rCtx = roughCanvas.getContext('2d');
+
+      if (kind === 'endothelium') {
+        cCtx.fillStyle = '#8b1525';
+        cCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#555555';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#505050';
+        rCtx.fillRect(0, 0, size, size);
+
+        const cols = 8;
+        const rows = 8;
+        const cellW = size / cols;
+        const cellH = size / rows;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const cx = (x + 0.5 + ((y % 2) * 0.25 - 0.12)) * cellW;
+            const cy = (y + 0.5) * cellH;
+            const rx = cellW * 0.44;
+            const ry = cellH * 0.42;
+
+            const gradC = cCtx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+            gradC.addColorStop(0, '#b92638');
+            gradC.addColorStop(0.75, '#921828');
+            gradC.addColorStop(1, '#5e0b16');
+            cCtx.fillStyle = gradC;
+            cCtx.beginPath();
+            cCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            cCtx.fill();
+
+            const gradB = bCtx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+            gradB.addColorStop(0, '#ffffff');
+            gradB.addColorStop(0.7, '#999999');
+            gradB.addColorStop(1, '#222222');
+            bCtx.fillStyle = gradB;
+            bCtx.beginPath();
+            bCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            bCtx.fill();
+
+            rCtx.fillStyle = '#383838';
+            rCtx.beginPath();
+            rCtx.ellipse(cx, cy, rx * 0.7, ry * 0.7, 0, 0, Math.PI * 2);
+            rCtx.fill();
+          }
+        }
+      } else if (kind === 'membrane') {
+        cCtx.fillStyle = '#ffffff';
+        cCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#606060';
+        rCtx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < 450; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const r = 3 + Math.random() * 10;
+          bCtx.fillStyle = i % 2 === 0 ? '#bbbbbb' : '#555555';
+          bCtx.beginPath();
+          bCtx.arc(x, y, r, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+      } else if (kind === 'metal') {
+        cCtx.fillStyle = '#e2e8f0';
+        cCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#484848';
+        rCtx.fillRect(0, 0, size, size);
+
+        for (let y = 0; y < size; y += 2) {
+          const v = 115 + Math.floor(Math.random() * 30);
+          bCtx.fillStyle = `rgb(${v},${v},${v})`;
+          bCtx.fillRect(0, y, size, 1);
+        }
+      }
+
+      const configureTex = (canvasEl, isColor) => {
+        const tex = new THREE.CanvasTexture(canvasEl);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+
+      return {
+        map: configureTex(colorCanvas, true),
+        bumpMap: configureTex(bumpCanvas, false),
+        roughnessMap: configureTex(roughCanvas, false)
+      };
+    }
+
+    const endotheliumTex = createProceduralTextureSet('endothelium', 6, 40);
+    const floorTex = createProceduralTextureSet('endothelium', 4, 40);
+    const membraneTex = createProceduralTextureSet('membrane', 2, 2);
+    const metalTex = createProceduralTextureSet('metal', 2, 2);
+
+    // =========================================================================
+    // 5. ESCENARIO VASCULAR Y CÉLULAS INMUNOLÓGICAS EN CIRCULACIÓN
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const colliders = [];
+    const VESSEL_LENGTH = 250;
+    const VESSEL_START_Z = 18;
+    const VESSEL_END_Z = VESSEL_START_Z - VESSEL_LENGTH;
+    const VESSEL_CENTER_Z = (VESSEL_START_Z + VESSEL_END_Z) * 0.5;
+
+    const floorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(24, 1, VESSEL_LENGTH),
+      new THREE.MeshStandardMaterial({
+        map: floorTex.map,
+        bumpMap: floorTex.bumpMap,
+        bumpScale: 0.22,
+        roughnessMap: floorTex.roughnessMap,
+        roughness: 0.42
+      })
+    );
+    floorMesh.position.set(0, -0.5, VESSEL_CENTER_Z);
+    floorMesh.receiveShadow = true;
+    worldGroup.add(floorMesh);
+
+    const tunnelGeo = new THREE.CylinderGeometry(13.5, 13.5, VESSEL_LENGTH, 36, 1, true, Math.PI * 0.65, Math.PI * 1.7);
+    tunnelGeo.rotateX(Math.PI / 2);
+    const tunnelMesh = new THREE.Mesh(
+      tunnelGeo,
+      new THREE.MeshStandardMaterial({
+        map: endotheliumTex.map,
+        bumpMap: endotheliumTex.bumpMap,
+        bumpScale: 0.3,
+        roughnessMap: endotheliumTex.roughnessMap,
+        roughness: 0.38,
+        side: THREE.BackSide
+      })
+    );
+    tunnelMesh.position.set(0, 4.5, VESSEL_CENTER_Z);
+    worldGroup.add(tunnelMesh);
+
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: 0x70101e,
+      bumpMap: endotheliumTex.bumpMap,
+      bumpScale: 0.2,
+      roughness: 0.35
+    });
+    for (let z = 8; z > VESSEL_END_Z + 5; z -= 22) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(12.8, 0.55, 12, 32, Math.PI), ringMat);
+      arch.position.set(0, 1.5, z);
+      arch.receiveShadow = true;
+      worldGroup.add(arch);
+    }
+
+    // Glóbulos rojos y leucocitos circulantes
+    function createErythrocyteGeometry() {
+      const points = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const r = t * 1.1;
+        const thickness = 0.14 + 0.26 * Math.sin(t * Math.PI) ** 1.6;
+        points.push(new THREE.Vector2(r, thickness));
+      }
+      for (let i = steps; i >= 0; i--) {
+        const t = i / steps;
+        const r = t * 1.1;
+        const thickness = -(0.14 + 0.26 * Math.sin(t * Math.PI) ** 1.6);
+        points.push(new THREE.Vector2(r, thickness));
+      }
+      return new THREE.LatheGeometry(points, 22);
+    }
+
+    const rbcGeo = createErythrocyteGeometry();
+    const rbcMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      bumpMap: membraneTex.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.35
+    });
+    const wbcGeo = new THREE.IcosahedronGeometry(1.3, 2);
+    const wbcMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0xe2e8f0,
+      emissiveIntensity: 0.22,
+      bumpMap: membraneTex.bumpMap,
+      bumpScale: 0.18,
+      roughness: 0.5
+    });
+
+    const flowingCells = [];
+    for (let i = 0; i < 45; i++) {
+      const mesh = new THREE.Mesh(rbcGeo, rbcMat);
+      mesh.position.set((Math.random() - 0.5) * 18, 1.4 + Math.random() * 8, VESSEL_END_Z + Math.random() * VESSEL_LENGTH);
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+      mesh.castShadow = true;
+      worldGroup.add(mesh);
+      flowingCells.push({
+        mesh,
+        speed: 4.2 + Math.random() * 3.2,
+        rotSpeed: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, 0),
+        bobOffset: Math.random() * Math.PI * 2
+      });
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const mesh = new THREE.Mesh(wbcGeo, wbcMat);
+      mesh.position.set((Math.random() - 0.5) * 17, 1.6 + Math.random() * 6.5, VESSEL_END_Z + Math.random() * VESSEL_LENGTH);
+      mesh.castShadow = true;
+      worldGroup.add(mesh);
+      flowingCells.push({
+        mesh,
+        speed: 2.3 + Math.random() * 1.4,
+        rotSpeed: new THREE.Vector3(0.3, 0.4, 0.2),
+        bobOffset: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Helper para crear un anticuerpo 3D en forma de Y
+    function createAntibody3D(mat) {
+      const g = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 8), mat);
+      stem.position.y = -0.22;
+      g.add(stem);
+
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.45, 8), mat);
+      armL.position.set(-0.16, 0.16, 0);
+      armL.rotation.z = 0.65;
+      g.add(armL);
+
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.45, 8), mat);
+      armR.position.set(0.16, 0.16, 0);
+      armR.rotation.z = -0.65;
+      g.add(armR);
+      return g;
+    }
+
+    // =========================================================================
+    // 6. LAS 5 ESTACIONES INMUNOLÓGICAS CON MODELOS 3D EN EL ESCENARIO
+    // =========================================================================
+    const runtimeStations = [];
+
+    STATION_QUIZ_DATA.forEach((data, idx) => {
+      const stZ = data.zPos;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 2.75, 32),
+        new THREE.MeshBasicMaterial({ color: data.color, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.04, stZ);
+      worldGroup.add(ring);
+
+      const light = new THREE.PointLight(data.color, 3.2, 22);
+      light.position.set(0, 5.5, stZ);
+      worldGroup.add(light);
+
+      const animHandles = {};
+
+      if (idx === 0) {
+        // ESTACIÓN 1: Modelo 3D de Hueso con Médula Ósea Roja y Timo
+        const boneGroup = new THREE.Group();
+        boneGroup.position.set(-6.5, 2.4, stZ);
+        const boneMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 });
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 3.6, 16, 1, true, 0, Math.PI * 1.3), boneMat);
+        const marrow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.36, 0.36, 3.4, 14),
+          new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.8 })
+        );
+        boneGroup.add(shaft, marrow);
+        worldGroup.add(boneGroup);
+
+        // Timo bilobulado a la derecha
+        const thymusGroup = new THREE.Group();
+        thymusGroup.position.set(6.5, 2.5, stZ);
+        const thymusMat = new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.5,
+          roughness: 0.35
+        });
+        const lobeL = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 1.4, 8, 16), thymusMat);
+        lobeL.position.x = -0.65;
+        lobeL.rotation.z = 0.18;
+        const lobeR = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 1.4, 8, 16), thymusMat);
+        lobeR.position.x = 0.65;
+        lobeR.rotation.z = -0.18;
+        thymusGroup.add(lobeL, lobeR);
+        worldGroup.add(thymusGroup);
+
+        animHandles.update = (dt) => {
+          boneGroup.rotation.y += dt * 0.9;
+          thymusGroup.rotation.y -= dt * 0.9;
+        };
+      } else if (idx === 1) {
+        // ESTACIÓN 2: Ganglio Linfático y Bazo 3D
+        const nodeGroup = new THREE.Group();
+        nodeGroup.position.set(-6.5, 2.4, stZ);
+        const nodeMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(1.55, 20, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0x34d399,
+            emissive: 0x059669,
+            emissiveIntensity: 0.55,
+            bumpMap: membraneTex.bumpMap,
+            bumpScale: 0.2
+          })
+        );
+        nodeMesh.scale.set(1.3, 0.9, 0.9);
+        nodeGroup.add(nodeMesh);
+        worldGroup.add(nodeGroup);
+
+        const spleenMesh = new THREE.Mesh(
+          new THREE.CapsuleGeometry(1.0, 2.0, 10, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0x991b1b,
+            emissive: 0x7f1d1d,
+            emissiveIntensity: 0.45,
+            roughness: 0.35
+          })
+        );
+        spleenMesh.position.set(6.5, 2.3, stZ);
+        spleenMesh.rotation.z = 0.6;
+        worldGroup.add(spleenMesh);
+
+        animHandles.update = (dt, elapsed) => {
+          nodeGroup.rotation.y += dt * 1.1;
+          spleenMesh.position.y = 2.3 + Math.sin(elapsed * 2.5) * 0.25;
+        };
+      } else if (idx === 2) {
+        // ESTACIÓN 3: Fagocito (Macrófago) 3D engullendo bacterias
+        const macroGroup = new THREE.Group();
+        macroGroup.position.set(-6.2, 2.4, stZ);
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+          color: 0xe0f2fe,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.3,
+          transparent: true,
+          opacity: 0.85,
+          roughness: 0.25
+        });
+        const body = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 2), bodyMat);
+        const nucleus = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.85, 1),
+          new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x1e40af, emissiveIntensity: 0.6 })
+        );
+        nucleus.position.set(-0.5, 0, 0);
+        const pathogen = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.45, 0.9, 6, 12),
+          new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.9 })
+        );
+        pathogen.position.set(2.3, 0, 0);
+        macroGroup.add(body, nucleus, pathogen);
+        worldGroup.add(macroGroup);
+
+        animHandles.update = (dt, elapsed, isDone) => {
+          body.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.05);
+          if (isDone) {
+            pathogen.position.x = THREE.MathUtils.lerp(pathogen.position.x, 0.3, dt * 3);
+            pathogen.scale.lerp(new THREE.Vector3(0.2, 0.2, 0.2), dt * 2);
+          } else {
+            pathogen.rotation.z += dt * 2;
+          }
+        };
+      } else if (idx === 3) {
+        // ESTACIÓN 4: Linfocito B + Anticuerpos en Y + Virus con espículas
+        const bCell = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.7, 2),
+          new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.5 })
+        );
+        bCell.position.set(-6.5, 2.3, stZ);
+        worldGroup.add(bCell);
+
+        const virusGroup = new THREE.Group();
+        virusGroup.position.set(6.5, 2.4, stZ);
+        const vCore = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.1, 1),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.8 })
+        );
+        virusGroup.add(vCore);
+        const spikeMat = new THREE.MeshStandardMaterial({ color: 0xfef08a });
+        for (let s = 0; s < 12; s++) {
+          const phi = Math.acos(-1 + (2 * s) / 12);
+          const theta = Math.sqrt(12 * Math.PI) * phi;
+          const dir = new THREE.Vector3(Math.cos(theta) * Math.sin(phi), Math.sin(theta) * Math.sin(phi), Math.cos(phi));
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 6), spikeMat);
+          spike.position.copy(dir).multiplyScalar(1.25);
+          spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          virusGroup.add(spike);
+        }
+        worldGroup.add(virusGroup);
+
+        const abMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0d9488, emissiveIntensity: 1.1 });
+        const antibodies = [];
+        for (let a = 0; a < 5; a++) {
+          const ab = createAntibody3D(abMat);
+          ab.position.set(-3.5 + a * 1.4, 2.3 + Math.sin(a) * 0.8, stZ);
+          worldGroup.add(ab);
+          antibodies.push(ab);
+        }
+
+        animHandles.update = (dt, elapsed, isDone) => {
+          virusGroup.rotation.y += dt * (isDone ? 0.3 : 2.0);
+          antibodies.forEach((ab, i) => {
+            ab.rotation.z += dt * 1.5;
+            if (isDone) {
+              ab.position.x = THREE.MathUtils.lerp(ab.position.x, 5.2, dt * 3);
+            }
+          });
+        };
+      } else {
+        // ESTACIÓN 5: Célula de Memoria Inmunológica y Cápsula Vacunal
+        const memCell = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.75, 1),
+          new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.95,
+            roughness: 0.25
+          })
+        );
+        memCell.position.set(0, 2.8, stZ - 5.5);
+        worldGroup.add(memCell);
+
+        animHandles.update = (dt) => {
+          memCell.rotation.y += dt * 1.4;
+          memCell.rotation.x += dt * 0.6;
+        };
+      }
+
+      runtimeStations.push({
+        data,
+        pos: new THREE.Vector3(0, 0, stZ),
+        radius: 5.2,
+        ring,
+        light,
+        completed: false,
+        answeredMask: [false, false, false],
+        update: animHandles.update
+      });
+    });
+
+    // =========================================================================
+    // 7. PERSONAJE ARTICULADO EN TERCERA PERSONA
+    // =========================================================================
+    const player = {
+      group: new THREE.Group(),
+      position: new THREE.Vector3(0, 0, 8),
+      velocity: new THREE.Vector3(0, 0, 0),
+      radius: 0.55,
+      height: 2.1,
+      onGround: true,
+      state: 'IDLE',
+      animTime: 0
+    };
+    player.group.position.copy(player.position);
+    scene.add(player.group);
+
+    const suitMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      map: metalTex.map,
+      bumpMap: metalTex.bumpMap,
+      bumpScale: 0.04,
+      roughness: 0.32,
+      metalness: 0.25
+    });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 });
+    const visorMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: 0x0284c7,
+      emissiveIntensity: 1.6,
+      roughness: 0.15
+    });
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.y = 1.15;
+    player.group.add(torsoGroup);
+
+    const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.52, 8, 16), suitMat);
+    chest.castShadow = true;
+    torsoGroup.add(chest);
+
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.24), jointMat);
+    backpack.position.set(0, 0.06, -0.28);
+    backpack.castShadow = true;
+    torsoGroup.add(backpack);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.56;
+    torsoGroup.add(headGroup);
+
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), suitMat);
+    helmet.castShadow = true;
+    headGroup.add(helmet);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.13, 0.2), visorMat);
+    visor.position.set(0, 0.02, 0.16);
+    headGroup.add(visor);
+
+    function createLimb(isArm) {
+      const pivot = new THREE.Group();
+      const len = isArm ? 0.52 : 0.68;
+      const rad = isArm ? 0.095 : 0.12;
+      const limbMesh = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 6, 12), suitMat);
+      limbMesh.position.y = -len * 0.55;
+      limbMesh.castShadow = true;
+      pivot.add(limbMesh);
+      return pivot;
+    }
+
+    const leftArm = createLimb(true);
+    leftArm.position.set(-0.42, 0.28, 0);
+    torsoGroup.add(leftArm);
+
+    const rightArm = createLimb(true);
+    rightArm.position.set(0.42, 0.28, 0);
+    torsoGroup.add(rightArm);
+
+    const leftLeg = createLimb(false);
+    leftLeg.position.set(-0.18, 0.82, 0);
+    player.group.add(leftLeg);
+
+    const rightLeg = createLimb(false);
+    rightLeg.position.set(0.18, 0.82, 0);
+    player.group.add(rightLeg);
+
+    // =========================================================================
+    // 8. LÓGICA DE PREGUNTAS POR ESTACIÓN (15 PREGUNTAS TOTALES)
+    // =========================================================================
+    const quizOverlay = document.getElementById('quiz-overlay');
+    const quizStationBadge = document.getElementById('quiz-station-badge');
+    const quizProgressPill = document.getElementById('quiz-progress-pill');
+    const quizDiagramSlot = document.getElementById('quiz-diagram-slot');
+    const quizDiagramCaption = document.getElementById('quiz-diagram-caption');
+    const quizQuestionText = document.getElementById('quiz-question-text');
+    const quizOptions = document.getElementById('quiz-options');
+    const quizFeedback = document.getElementById('quiz-feedback');
+    const quizScoreLive = document.getElementById('quiz-score-live');
+    const quizNextBtn = document.getElementById('quiz-next-btn');
+
+    const scoreText = document.getElementById('score-text');
+    const progressFill = document.getElementById('progress-fill');
+    const missionCounter = document.getElementById('mission-counter');
+    const missionTitle = document.getElementById('mission-title');
+    const actionPrompt = document.getElementById('action-prompt');
+
+    let totalAnswered = 0;
+    let totalCorrect = 0;
+    let currentStation = null;
+    let currentSubIndex = 0;
+    let questionLocked = false;
+
+    function openStationQuiz(stationObj) {
+      currentStation = stationObj;
+      // Buscar la primera pregunta aún no respondida en esta estación
+      const nextUnanswered = stationObj.answeredMask.findIndex((done) => !done);
+      if (nextUnanswered === -1) return;
+
+      currentSubIndex = nextUnanswered;
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+      quizOverlay.classList.add('open');
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      questionLocked = false;
+      quizFeedback.classList.remove('visible');
+      quizNextBtn.classList.remove('visible');
+
+      const stData = currentStation.data;
+      const qObj = stData.questions[currentSubIndex];
+      const diag = SVG_DIAGRAMS[stData.diagramKey];
+
+      quizStationBadge.textContent = `${stData.name} (${currentSubIndex + 1}/3)`;
+      quizProgressPill.textContent = `Pregunta ${totalAnswered + 1} de 15`;
+      quizDiagramSlot.innerHTML = diag.svg;
+      quizDiagramCaption.textContent = diag.caption;
+      quizQuestionText.textContent = qObj.q;
+      quizScoreLive.textContent = `Aciertos: ${totalCorrect} / 15`;
+
+      quizOptions.innerHTML = '';
+      qObj.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = optText;
+        btn.addEventListener('click', () => handleAnswerSelection(idx));
+        quizOptions.appendChild(btn);
+      });
+    }
+
+    function handleAnswerSelection(selectedIndex) {
+      if (questionLocked) return;
+      questionLocked = true;
+
+      const qObj = currentStation.data.questions[currentSubIndex];
+      const buttons = quizOptions.querySelectorAll('.option-btn');
+
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === qObj.correct) {
+          btn.classList.add('correct');
+        } else if (idx === selectedIndex) {
+          btn.classList.add('wrong');
+        }
+      });
+
+      const isRight = selectedIndex === qObj.correct;
+      if (isRight) totalCorrect++;
+      totalAnswered++;
+      currentStation.answeredMask[currentSubIndex] = true;
+
+      scoreText.textContent = `${totalCorrect} / 15`;
+      progressFill.style.width = `${Math.round((totalAnswered / 15) * 100)}%`;
+      quizScoreLive.textContent = `Aciertos: ${totalCorrect} / 15`;
+
+      quizFeedback.textContent = isRight
+        ? qObj.feedback
+        : `Respuesta incorrecta. ${qObj.feedback}`;
+      quizFeedback.classList.add('visible');
+
+      const hasMoreInStation = currentStation.answeredMask.some((done) => !done);
+      quizNextBtn.textContent = hasMoreInStation ? 'Siguiente Pregunta' : 'Completar Estación y Continuar';
+      quizNextBtn.classList.add('visible');
+    }
+
+    quizNextBtn.addEventListener('click', () => {
+      const nextIdx = currentStation.answeredMask.findIndex((done) => !done);
+      if (nextIdx !== -1) {
+        currentSubIndex = nextIdx;
+        renderCurrentQuestion();
+      } else {
+        // Estación completada
+        currentStation.completed = true;
+        currentStation.ring.material.color.setHex(0x38bdf8);
+        currentStation.light.color.setHex(0x38bdf8);
+        quizOverlay.classList.remove('open');
+
+        const doneStations = runtimeStations.filter((s) => s.completed).length;
+        missionCounter.textContent = `Estaciones: ${doneStations} / 5 Completadas`;
+
+        if (doneStations === 5) {
+          showFinalEvaluation();
+        } else {
+          const nextSt = runtimeStations.find((s) => !s.completed);
+          missionTitle.textContent = `Avanza a ${nextSt.data.name}`;
+          requestLock();
+        }
+      }
+    });
+
+    function showFinalEvaluation() {
+      const nota = (1.0 + (totalCorrect / 15) * 6.0).toFixed(1);
+      document.getElementById('modal-badge').textContent = 'Evaluación Completada • 7° Básico';
+      document.getElementById('modal-title').textContent = `Resultado Final: ${totalCorrect} / 15 Aciertos`;
+      document.getElementById('modal-desc').innerHTML = `
+        Has recorrido todas las estaciones del sistema inmune y sus órganos.<br><br>
+        <strong>Puntaje obtenido:</strong> ${totalCorrect} de 15 preguntas (${Math.round((totalCorrect / 15) * 100)}%)<br>
+        <strong>Calificación estimada (Escala 1.0 a 7.0):</strong> <span style="color:#0f766e;font-weight:700;font-size:18px;">${nota}</span>
+      `;
+      document.getElementById('controls-box').style.display = 'none';
+      startBtn.textContent = 'Reiniciar Recorrido';
+      startBtn.onclick = () => location.reload();
+      overlay.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 9. CONTROLES, POINTER LOCK + RESPALDO Y CÁMARA SPRING-ARM
+    // =========================================================================
+    const keys = {};
+    let camYaw = 0;
+    let camPitch = 0.24;
+    let isPointerLocked = false;
+    let isDragging = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+    let nearbyStation = null;
+
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+
+    function requestLock() {
+      if (quizOverlay.classList.contains('open')) return;
+      if (canvas.requestPointerLock) {
+        try {
+          canvas.requestPointerLock();
+        } catch (_) {}
+      }
+      overlay.classList.add('hidden');
+    }
+
+    startBtn.addEventListener('click', requestLock);
+
+    document.addEventListener('pointerlockchange', () => {
+      isPointerLocked = document.pointerLockElement === canvas;
+      if (!isPointerLocked && !quizOverlay.classList.contains('open') && totalAnswered < 15) {
+        overlay.classList.remove('hidden');
+        startBtn.textContent = 'Continuar Exploración';
+      } else if (isPointerLocked) {
+        overlay.classList.add('hidden');
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (quizOverlay.classList.contains('open')) return;
+      if (!isPointerLocked && overlay.classList.contains('hidden')) {
+        requestLock();
+      }
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      if (overlay.classList.contains('hidden') && nearbyStation && !nearbyStation.completed) {
+        openStationQuiz(nearbyStation);
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!overlay.classList.contains('hidden') || quizOverlay.classList.contains('open')) return;
+      const sensitivity = 0.0024;
+      if (isPointerLocked) {
+        camYaw -= e.movementX * sensitivity;
+        camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * sensitivity, -0.25, 0.95);
+      } else if (isDragging) {
+        const dx = e.clientX - lastMouseX;
+        const dy = e.clientY - lastMouseY;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        camYaw -= dx * sensitivity * 1.4;
+        camPitch = THREE.MathUtils.clamp(camPitch + dy * sensitivity * 1.4, -0.25, 0.95);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+
+      if (quizOverlay.classList.contains('open')) {
+        const keyMap = { Digit1: 0, KeyA: 0, Digit2: 1, KeyB: 1, Digit3: 2, KeyC: 2, Digit4: 3, KeyD: 3 };
+        if (e.code in keyMap) {
+          handleAnswerSelection(keyMap[e.code]);
+        } else if ((e.code === 'Enter' || e.code === 'Space') && questionLocked) {
+          e.preventDefault();
+          quizNextBtn.click();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyE' && overlay.classList.contains('hidden') && nearbyStation && !nearbyStation.completed) {
+        openStationQuiz(nearbyStation);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // =========================================================================
+    // 10. FÍSICA, CÁMARA SPRING-ARM Y BUCLE PRINCIPAL A 60 FPS
+    // =========================================================================
+    const cameraRaycaster = new THREE.Raycaster();
+    const cameraObstacles = [tunnelMesh, floorMesh];
+    const currentCamPos = new THREE.Vector3(0, 4, 15);
+
+    function updatePlayer(dt) {
+      const forwardInput = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+      const rightInput = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      const isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
+
+      const forwardVec = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+      const rightVec = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+
+      const moveDir = new THREE.Vector3()
+        .addScaledVector(forwardVec, forwardInput)
+        .addScaledVector(rightVec, rightInput);
+
+      const isMoving = moveDir.lengthSq() > 0.001;
+      if (isMoving) {
+        moveDir.normalize();
+        const speed = isSprinting ? 14.0 : 8.8;
+        player.velocity.x = moveDir.x * speed;
+        player.velocity.z = moveDir.z * speed;
+
+        const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+        const targetQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), targetAngle);
+        player.group.quaternion.slerp(targetQuat, Math.min(1, dt * 12));
+      } else {
+        player.velocity.x *= Math.pow(0.001, dt);
+        player.velocity.z *= Math.pow(0.001, dt);
+      }
+
+      if (keys['Space'] && player.onGround) {
+        player.velocity.y = 10.5;
+        player.onGround = false;
+      }
+
+      player.velocity.y -= 26.0 * dt;
+
+      player.position.x = THREE.MathUtils.clamp(player.position.x + player.velocity.x * dt, -9.8, 9.8);
+      player.position.z = THREE.MathUtils.clamp(player.position.z + player.velocity.z * dt, VESSEL_END_Z + 4, VESSEL_START_Z - 2);
+      player.position.y += player.velocity.y * dt;
+
+      if (player.position.y <= 0) {
+        player.position.y = 0;
+        player.velocity.y = 0;
+        player.onGround = true;
+      }
+
+      player.group.position.copy(player.position);
+
+      if (!player.onGround) {
+        player.state = 'JUMP';
+      } else if (isMoving) {
+        player.state = 'RUN';
+      } else {
+        player.state = 'IDLE';
+      }
+
+      const cycleSpeed = isSprinting ? 14 : 10;
+      player.animTime += dt * (player.state === 'RUN' ? cycleSpeed : 3);
+
+      if (player.state === 'RUN') {
+        const swing = Math.sin(player.animTime) * 0.72;
+        leftLeg.rotation.x = swing;
+        rightLeg.rotation.x = -swing;
+        leftArm.rotation.x = -swing * 0.85;
+        rightArm.rotation.x = swing * 0.85;
+        torsoGroup.position.y = 1.15 + Math.abs(Math.cos(player.animTime)) * 0.08;
+      } else if (player.state === 'JUMP') {
+        leftLeg.rotation.x = 0.45;
+        rightLeg.rotation.x = -0.35;
+        leftArm.rotation.x = -0.9;
+        rightArm.rotation.x = -0.9;
+      } else {
+        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0, dt * 8);
+        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0, dt * 8);
+        leftArm.rotation.x = Math.sin(player.animTime) * 0.06;
+        rightArm.rotation.x = -Math.sin(player.animTime) * 0.06;
+        torsoGroup.position.y = 1.15 + Math.sin(player.animTime * 1.4) * 0.03;
+      }
+    }
+
+    function updateCamera(dt) {
+      const shoulderOffset = new THREE.Vector3(Math.cos(camYaw) * 0.9, 2.05, -Math.sin(camYaw) * 0.9);
+      const pivot = player.position.clone().add(shoulderOffset);
+
+      const armLength = 5.4;
+      const desiredOffset = new THREE.Vector3(
+        Math.sin(camYaw) * Math.cos(camPitch) * armLength,
+        Math.sin(camPitch) * armLength,
+        Math.cos(camYaw) * Math.cos(camPitch) * armLength
+      );
+
+      const desiredCamPos = pivot.clone().add(desiredOffset);
+      const rayDir = desiredOffset.clone().normalize();
+      cameraRaycaster.set(pivot, rayDir);
+      cameraRaycaster.far = armLength;
+      const hits = cameraRaycaster.intersectObjects(cameraObstacles, false);
+
+      let finalCamPos = desiredCamPos;
+      if (hits.length > 0 && hits[0].distance < armLength) {
+        finalCamPos = pivot.clone().addScaledVector(rayDir, Math.max(1.2, hits[0].distance - 0.45));
+      }
+
+      currentCamPos.lerp(finalCamPos, Math.min(1, dt * 16));
+      camera.position.copy(currentCamPos);
+
+      const lookTarget = pivot.clone().add(new THREE.Vector3(-Math.sin(camYaw) * 4, -camPitch * 1.8, -Math.cos(camYaw) * 4));
+      camera.lookAt(lookTarget);
+    }
+
+    function updateStationProximity() {
+      let found = null;
+      for (const st of runtimeStations) {
+        if (player.position.distanceTo(st.pos) <= st.radius) {
+          found = st;
+          break;
+        }
+      }
+      nearbyStation = found;
+
+      if (found && !quizOverlay.classList.contains('open')) {
+        actionPrompt.classList.add('visible');
+        actionPrompt.textContent = found.completed
+          ? `${found.data.name} • Completada`
+          : `Presiona [E] o Clic para responder: ${found.data.name}`;
+      } else {
+        actionPrompt.classList.remove('visible');
+      }
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      for (const c of flowingCells) {
+        c.mesh.position.z += c.speed * dt;
+        c.mesh.position.y += Math.sin(elapsed * 1.8 + c.bobOffset) * 0.25 * dt;
+        c.mesh.rotation.x += c.rotSpeed.x * dt;
+        c.mesh.rotation.y += c.rotSpeed.y * dt;
+        if (c.mesh.position.z > VESSEL_START_Z) {
+          c.mesh.position.z = VESSEL_END_Z;
+        }
+      }
+
+      for (const st of runtimeStations) {
+        st.update(dt, elapsed, st.completed);
+      }
+
+      if (overlay.classList.contains('hidden') && !quizOverlay.classList.contains('open')) {
+        updatePlayer(dt);
+        updateStationProximity();
+      }
+      updateCamera(dt);
+
+      composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
